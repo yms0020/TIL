@@ -1,4 +1,8 @@
-https://school.programmers.co.kr/learn/courses/30/lessons/131113
+-- 문제: 조건별로 분류하여 주문상태 출력하기
+-- 플랫폼: 프로그래머스
+-- 언어: Oracle
+-- 난이도: Level 3
+-- URL: https://school.programmers.co.kr/learn/courses/30/lessons/131113
 내 답:
 SELECT ORDER_ID,PRODUCT_ID,TO_CHAR(OUT_DATE, 'YYYY-MM-DD') AS OUT_DATE,CASE 
                                                 WHEN OUT_DATE <= DATE '2022-05-01' THEN '출고완료'
