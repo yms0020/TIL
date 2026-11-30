@@ -1,4 +1,8 @@
-https://school.programmers.co.kr/learn/courses/30/lessons/157341?language=oracle
+-- 문제: 대여 기록이 존재하는 자동차 리스트 구하기
+-- 플랫폼: 프로그래머스
+-- 언어: Oracle
+-- 난이도: Level 3
+-- URL: https://school.programmers.co.kr/learn/courses/30/lessons/157341?language=oracle
 내 답:
 SELECT DISTINCT T.CAR_ID
 FROM CAR_RENTAL_COMPANY_CAR T,CAR_RENTAL_COMPANY_RENTAL_HISTORY S
