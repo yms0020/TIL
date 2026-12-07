@@ -1,0 +1,1824 @@
+
+# Factory Method Pattern (팩토리 메서드 패턴)
+
+## 1. 팩토리 메서드 패턴이란?
+
+=> 객체를 생성하기 위한 메서드를 정의하고, 실제로 어떤 객체를 생성할 것인지 하위 클래스에서 결정하도록 하는 디자인 패턴이다.
+
+GoF 디자인 패턴 중 생성 패턴(Creational Pattern)에 해당한다.
+
+객체를 사용하는 코드와 객체를 생성하는 코드를 분리하여 구체적인 클래스에 대한 의존성을 줄이는 것이 주요 목적이다.
+
+Factory는 공장이라는 의미이며, 필요한 객체를 생성하여 제공하는 역할을 담당한다.
+
+### 기본 개념
+
+```text
+객체 사용
+    ↓
+객체 생성 요청
+    ↓
+Factory Method
+    ↓
+구체적인 객체 생성
+    ↓
+생성된 객체의 참조값 반환
+    ↓
+객체의 기능 실행
+```
+
+---
+
+## 2. 팩토리 패턴이 필요한 이유
+
+일반적으로 Java에서 객체를 생성할 때 new 키워드를 사용한다.
+
+```java
+CardPayment payment = new CardPayment();
+```
+
+위 코드에서는 객체를 사용하는 쪽에서 어떤 클래스의 객체를 생성할 것인지 직접 결정한다.
+
+하지만 프로그램의 규모가 커지고 생성해야 하는 객체의 종류가 많아지면 객체 생성 로직이 복잡해질 수 있다.
+
+### 주요 목적
+
+| 목적 | 설명 |
+|---|---|
+| 객체 생성 분리 | 객체 생성과 사용의 책임을 분리 |
+| 결합도 감소 | 구체적인 클래스에 대한 직접 의존 감소 |
+| 유지보수성 | 객체 생성 방식의 변경에 따른 영향 감소 |
+| 확장성 | 새로운 객체 생성 방식 추가 |
+| 추상화 | 구체적인 구현보다 공통 자료형을 기준으로 사용 |
+| 다형성 | 동일한 자료형으로 다양한 객체 사용 |
+
+---
+
+## 3. 팩토리 계열 패턴의 종류
+
+| 패턴 | 설명 |
+|---|---|
+| Simple Factory | 전달받은 조건에 따라 객체 생성 |
+| Factory Method | 객체 생성 책임을 하위 클래스에 위임 |
+| Abstract Factory | 서로 관련된 객체들의 집합을 생성 |
+
+Simple Factory는 GoF의 23가지 디자인 패턴에는 포함되지 않는다.
+
+하지만 실무에서 객체 생성 로직을 분리할 때 활용할 수 있으며 Factory Method를 이해하기 위한 기초가 된다.
+
+---
+
+## 4. 팩토리를 사용하지 않는 경우
+
+결제 방식에 따라 서로 다른 객체를 생성한다고 가정한다.
+
+### Payment.java
+
+```java
+public interface Payment {
+
+    void pay(int amount);
+}
+```
+
+### CardPayment.java
+
+```java
+public class CardPayment implements Payment {
+
+    @Override
+    public void pay(int amount) {
+
+        System.out.println("카드 결제 : " + amount);
+    }
+}
+```
+
+### CashPayment.java
+
+```java
+public class CashPayment implements Payment {
+
+    @Override
+    public void pay(int amount) {
+
+        System.out.println("현금 결제 : " + amount);
+    }
+}
+```
+
+### PaymentService.java
+
+```java
+public class PaymentService {
+
+    public void process(String type, int amount) {
+
+        Payment payment;
+
+        if ("CARD".equals(type)) {
+
+            payment = new CardPayment();
+
+        } else if ("CASH".equals(type)) {
+
+            payment = new CashPayment();
+
+        } else {
+
+            throw new IllegalArgumentException(
+                "지원하지 않는 결제 방식입니다."
+            );
+        }
+
+        payment.pay(amount);
+    }
+}
+```
+
+### 사용 방법
+
+```java
+PaymentService service = new PaymentService();
+
+service.process("CARD", 10000);
+service.process("CASH", 20000);
+```
+
+### 실행 결과
+
+```text
+카드 결제 : 10000
+현금 결제 : 20000
+```
+
+### 실행 구조
+
+```text
+PaymentService
+    │
+    ├─ 결제 방식 확인
+    ├─ 객체 생성
+    │    ├─ CardPayment
+    │    └─ CashPayment
+    │
+    └─ 결제 기능 실행
+```
+
+### 문제점
+
+PaymentService가 객체 생성과 결제 처리라는 두 가지 책임을 담당하고 있다.
+
+- 새로운 결제 방식이 추가되면 PaymentService를 수정해야 한다.
+- 객체 생성 조건이 많아지면 조건문이 복잡해진다.
+- 다른 클래스에서도 동일한 객체 생성 로직이 필요할 수 있다.
+- 구체적인 구현 클래스에 직접 의존한다.
+- 객체 생성과 업무 처리의 책임이 분리되어 있지 않다.
+
+단순한 프로그램에서는 이러한 방식도 충분히 사용할 수 있다.
+
+하지만 객체 생성 로직이 복잡해지거나 여러 곳에서 반복된다면 팩토리를 고려할 수 있다.
+
+---
+
+## 5. Simple Factory Pattern
+
+=> 객체 생성 로직을 별도의 클래스 또는 메서드로 분리하고, 전달받은 조건에 따라 적절한 객체를 생성하여 반환하는 방식이다.
+
+### PaymentFactory.java
+
+```java
+public class PaymentFactory {
+
+    public static Payment createPayment(String type) {
+
+        if ("CARD".equals(type)) {
+
+            return new CardPayment();
+
+        } else if ("CASH".equals(type)) {
+
+            return new CashPayment();
+        }
+
+        throw new IllegalArgumentException(
+            "지원하지 않는 결제 방식입니다."
+        );
+    }
+}
+```
+
+### PaymentService.java
+
+```java
+public class PaymentService {
+
+    public void process(String type, int amount) {
+
+        Payment payment =
+            PaymentFactory.createPayment(type);
+
+        payment.pay(amount);
+    }
+}
+```
+
+### Main.java
+
+```java
+public class Main {
+
+    public static void main(String[] args) {
+
+        PaymentService service =
+            new PaymentService();
+
+        service.process("CARD", 10000);
+        service.process("CASH", 20000);
+    }
+}
+```
+
+### 실행 결과
+
+```text
+카드 결제 : 10000
+현금 결제 : 20000
+```
+
+---
+
+## 6. Simple Factory 실행 과정
+
+```java
+service.process("CARD", 10000);
+```
+
+### 전체 실행 순서
+
+```text
+Main
+  │
+  │ process("CARD", 10000)
+  ↓
+PaymentService
+  │
+  │ createPayment("CARD")
+  ↓
+PaymentFactory
+  │
+  │ 결제 방식 확인
+  ↓
+new CardPayment()
+  │
+  │ Payment 타입으로 참조값 반환
+  ↓
+PaymentService
+  │
+  │ payment.pay(10000)
+  ↓
+CardPayment의 pay() 실행
+  │
+  ↓
+카드 결제 : 10000
+```
+
+### 클래스별 역할
+
+| 클래스 | 역할 |
+|---|---|
+| Main | 프로그램 실행 및 요청 전달 |
+| PaymentService | 결제 업무 처리 |
+| PaymentFactory | 결제 객체 생성 및 반환 |
+| Payment | 공통 결제 기능 정의 |
+| CardPayment | 카드 결제 기능 구현 |
+| CashPayment | 현금 결제 기능 구현 |
+
+객체 생성은 Factory에서 담당하고 실제 업무 처리는 Service에서 담당한다.
+
+---
+
+## 7. Factory의 반환 자료형
+
+```java
+public static Payment createPayment(String type)
+```
+
+반환 자료형이 CardPayment 또는 CashPayment가 아닌 Payment 인터페이스이다.
+
+### 반환 자료형을 인터페이스로 사용하는 이유
+
+```java
+return new CardPayment();
+```
+
+```java
+return new CashPayment();
+```
+
+두 클래스 모두 Payment 인터페이스를 구현하므로 Payment 자료형으로 참조값을 반환할 수 있다.
+
+### 참조 구조
+
+```text
+Payment 인터페이스
+       ↑
+       │ implements
+       │
+ ┌─────┴──────┐
+ │            │
+CardPayment  CashPayment
+```
+
+### 객체 사용
+
+```java
+Payment payment =
+    PaymentFactory.createPayment("CARD");
+
+payment.pay(10000);
+```
+
+| 구분 | 내용 |
+|---|---|
+| 참조 변수 자료형 | Payment |
+| 실제 객체 자료형 | CardPayment |
+| 호출 메서드 | pay() |
+| 실제 실행 메서드 | CardPayment의 pay() |
+
+컴파일 시점에는 Payment 인터페이스를 기준으로 메서드 호출 가능 여부를 확인한다.
+
+실행 시점에는 실제 객체인 CardPayment의 pay() 메서드가 실행된다.
+
+이러한 방식은 인터페이스와 다형성을 활용한 것이다.
+
+---
+
+## 8. Factory에서 static을 사용하는 이유
+
+```java
+public static Payment createPayment(String type)
+```
+
+static을 사용하면 Factory 객체를 별도로 생성하지 않고 클래스 이름으로 메서드를 호출할 수 있다.
+
+### static을 사용하지 않는 경우
+
+```java
+PaymentFactory factory = new PaymentFactory();
+
+Payment payment = factory.createPayment("CARD");
+```
+
+### static을 사용하는 경우
+
+```java
+Payment payment =
+    PaymentFactory.createPayment("CARD");
+```
+
+Factory가 별도의 인스턴스 상태를 관리하지 않고 단순히 객체 생성 기능만 제공한다면 static 메서드를 사용할 수 있다.
+
+단, Factory가 설정값이나 의존 객체를 관리해야 한다면 인스턴스 메서드로 구현할 수도 있다.
+
+### 주의 사항
+
+Factory 메서드가 static이라고 해서 반환하는 객체까지 하나로 제한되는 것은 아니다.
+
+```java
+Payment payment1 =
+    PaymentFactory.createPayment("CARD");
+
+Payment payment2 =
+    PaymentFactory.createPayment("CARD");
+
+System.out.println(payment1 == payment2);
+```
+
+### 실행 결과
+
+```text
+false
+```
+
+현재 Factory 구현은 호출할 때마다 new CardPayment()를 실행하기 때문이다.
+
+static은 메서드가 클래스에 소속된다는 의미이며, 객체 생성 개수를 제한하는 키워드가 아니다.
+
+---
+
+## 9. Simple Factory와 Enum 활용
+
+문자열 대신 Enum을 사용하면 잘못된 객체 생성 조건을 컴파일 시점에 확인할 수 있다.
+
+### PaymentType.java
+
+```java
+public enum PaymentType {
+
+    CARD,
+    CASH
+}
+```
+
+### PaymentFactory.java
+
+```java
+public class PaymentFactory {
+
+    private PaymentFactory() {
+    }
+
+    public static Payment createPayment(
+            PaymentType type) {
+
+        if (type == null) {
+
+            throw new IllegalArgumentException(
+                "결제 방식이 없습니다."
+            );
+        }
+
+        switch (type) {
+
+            case CARD:
+                return new CardPayment();
+
+            case CASH:
+                return new CashPayment();
+
+            default:
+                throw new IllegalArgumentException(
+                    "지원하지 않는 결제 방식입니다."
+                );
+        }
+    }
+}
+```
+
+### 사용 방법
+
+```java
+Payment payment =
+    PaymentFactory.createPayment(PaymentType.CARD);
+
+payment.pay(10000);
+```
+
+### 잘못된 사용 방법
+
+```java
+PaymentFactory.createPayment("ABC");
+// 컴파일 오류
+```
+
+```java
+PaymentFactory.createPayment(PaymentType.ABC);
+// 컴파일 오류
+```
+
+### 문자열과 Enum 비교
+
+| 구분 | String | Enum |
+|---|---|---|
+| 오타 발생 | 가능 | 컴파일 시점에 확인 가능 |
+| 정의되지 않은 값 | 전달 가능 | 직접 전달 불가능 |
+| 타입 안전성 | 낮음 | 높음 |
+| 자동 완성 | 제한적 | 가능 |
+| null 전달 | 가능 | 가능 |
+
+외부 시스템에서 문자열을 전달받는 경우에는 Enum으로 변환하는 과정에서 별도의 검증이 필요하다.
+
+---
+
+## 10. Simple Factory의 한계
+
+새로운 결제 방식인 MobilePayment가 추가된다고 가정한다.
+
+### MobilePayment.java
+
+```java
+public class MobilePayment implements Payment {
+
+    @Override
+    public void pay(int amount) {
+
+        System.out.println("모바일 결제 : " + amount);
+    }
+}
+```
+
+새로운 객체를 생성하려면 기존 PaymentFactory를 수정해야 한다.
+
+```java
+public static Payment createPayment(String type) {
+
+    if ("CARD".equals(type)) {
+
+        return new CardPayment();
+
+    } else if ("CASH".equals(type)) {
+
+        return new CashPayment();
+
+    } else if ("MOBILE".equals(type)) {
+
+        return new MobilePayment();
+    }
+
+    throw new IllegalArgumentException(
+        "지원하지 않는 결제 방식입니다."
+    );
+}
+```
+
+### 변경 구조
+
+```text
+MobilePayment 클래스 추가
+            ↓
+PaymentFactory 수정
+            ↓
+새로운 객체 생성 조건 추가
+```
+
+PaymentService를 수정할 필요는 없지만 Factory 내부의 객체 생성 조건은 변경해야 한다.
+
+### 단점
+
+- 객체 종류가 많아지면 Factory의 조건문이 복잡해질 수 있다.
+- 새로운 객체를 추가할 때 기존 Factory를 수정해야 한다.
+- Factory가 여러 구체적인 구현 클래스에 의존한다.
+
+이러한 문제를 해결하기 위한 방법 중 하나가 GoF의 Factory Method Pattern이다.
+
+---
+
+## 11. Factory Method Pattern
+
+=> 부모 클래스에서 객체 생성 메서드를 정의하고, 실제 객체 생성은 하위 클래스에서 구현하도록 하는 패턴이다.
+
+Simple Factory는 하나의 Factory에서 조건에 따라 객체를 생성한다.
+
+Factory Method는 각각의 하위 클래스가 자신이 생성할 객체를 결정한다.
+
+### 기본 구조
+
+```text
+              Payment
+             인터페이스
+                  ↑
+         ┌────────┴────────┐
+         │                 │
+   CardPayment       CashPayment
+
+
+          PaymentProcessor
+             추상 클래스
+                  ↑
+         ┌────────┴────────┐
+         │                 │
+CardPaymentProcessor  CashPaymentProcessor
+         │                 │
+         ↓                 ↓
+   CardPayment 생성   CashPayment 생성
+```
+
+객체 생성 방법을 상속과 오버라이딩을 통해 분리한다.
+
+---
+
+## 12. Factory Method 구성 요소
+
+| 구성 요소 | 역할 |
+|---|---|
+| Product | 생성되는 객체의 공통 규약 |
+| Concrete Product | 실제 생성되는 구체적인 객체 |
+| Creator | 객체 생성 메서드 및 공통 로직 정의 |
+| Concrete Creator | 객체 생성 메서드를 실제로 구현 |
+| Client | Creator를 선택하고 기능을 사용 |
+
+### 결제 예시와 연결
+
+| 구성 요소 | 클래스 |
+|---|---|
+| Product | Payment |
+| Concrete Product | CardPayment, CashPayment |
+| Creator | PaymentProcessor |
+| Concrete Creator | CardPaymentProcessor, CashPaymentProcessor |
+| Client | Main |
+
+---
+
+## 13. Factory Method 구현
+
+### 13-1. Product (인터페이스)
+
+Payment.java
+
+```java
+public interface Payment {
+
+    void pay(int amount);
+}
+```
+
+생성되는 객체가 제공해야 하는 공통 기능을 정의한다.
+
+### 13-2. Concrete Product (구현 클래스)
+
+CardPayment.java
+
+```java
+public class CardPayment implements Payment {
+
+    @Override
+    public void pay(int amount) {
+
+        System.out.println("카드 결제 : " + amount);
+    }
+}
+```
+
+CashPayment.java
+
+```java
+public class CashPayment implements Payment {
+
+    @Override
+    public void pay(int amount) {
+
+        System.out.println("현금 결제 : " + amount);
+    }
+}
+```
+
+실제로 생성되는 객체이며 구체적인 결제 기능을 구현한다.
+
+### 13-3. Creator (추상 클래스)
+
+PaymentProcessor.java
+
+```java
+public abstract class PaymentProcessor {
+
+    protected abstract Payment createPayment();
+
+    public void process(int amount) {
+
+        Payment payment = createPayment();
+
+        payment.pay(amount);
+    }
+}
+```
+
+### 코드 구성
+
+| 코드 | 역할 |
+|---|---|
+| abstract class | 추상 클래스 선언 |
+| createPayment() | 객체 생성 메서드 정의 |
+| protected | 하위 클래스 등에서 접근 가능 |
+| abstract | 실제 구현을 하위 클래스에 위임 |
+| process() | 공통 결제 처리 로직 |
+| payment.pay() | 생성된 객체의 기능 실행 |
+
+PaymentProcessor는 어떤 객체가 생성되는지 직접 결정하지 않는다.
+
+createPayment()의 실제 구현을 하위 클래스에 맡긴다.
+
+### 13-4. Concrete Creator (하위 클래스)
+
+CardPaymentProcessor.java
+
+```java
+public class CardPaymentProcessor
+        extends PaymentProcessor {
+
+    @Override
+    protected Payment createPayment() {
+
+        return new CardPayment();
+    }
+}
+```
+
+CashPaymentProcessor.java
+
+```java
+public class CashPaymentProcessor
+        extends PaymentProcessor {
+
+    @Override
+    protected Payment createPayment() {
+
+        return new CashPayment();
+    }
+}
+```
+
+각 하위 클래스에서 createPayment()를 오버라이딩하여 생성할 객체를 결정한다.
+
+### 13-5. Client (사용하는 클래스)
+
+Main.java
+
+```java
+public class Main {
+
+    public static void main(String[] args) {
+
+        PaymentProcessor processor1 =
+            new CardPaymentProcessor();
+
+        PaymentProcessor processor2 =
+            new CashPaymentProcessor();
+
+        processor1.process(10000);
+        processor2.process(20000);
+    }
+}
+```
+
+### 실행 결과
+
+```text
+카드 결제 : 10000
+현금 결제 : 20000
+```
+
+---
+
+## 14. Factory Method 실행 과정
+
+```java
+PaymentProcessor processor =
+    new CardPaymentProcessor();
+
+processor.process(10000);
+```
+
+### 1단계 : 객체 생성
+
+```java
+new CardPaymentProcessor();
+```
+
+CardPaymentProcessor 객체를 생성한다.
+
+PaymentProcessor 자료형의 참조 변수에 객체의 참조값을 저장한다.
+
+### 2단계 : 공통 메서드 호출
+
+```java
+processor.process(10000);
+```
+
+부모 클래스인 PaymentProcessor의 process() 메서드가 실행된다.
+
+### 3단계 : 객체 생성 메서드 호출
+
+```java
+Payment payment = createPayment();
+```
+
+process() 내부에서 createPayment() 메서드를 호출한다.
+
+실제 객체가 CardPaymentProcessor이므로 하위 클래스에서 오버라이딩한 createPayment()가 실행된다.
+
+### 4단계 : 구체적인 객체 생성
+
+```java
+return new CardPayment();
+```
+
+CardPayment 객체를 생성하고 Payment 자료형으로 참조값을 반환한다.
+
+### 5단계 : 기능 실행
+
+```java
+payment.pay(amount);
+```
+
+실제 객체가 CardPayment이므로 CardPayment의 pay() 메서드가 실행된다.
+
+### 전체 실행 흐름
+
+```text
+Main
+  │
+  │ processor.process(10000)
+  ↓
+PaymentProcessor
+  │
+  │ process()
+  │
+  │ createPayment() 호출
+  ↓
+CardPaymentProcessor
+  │
+  │ 오버라이딩된 createPayment()
+  │
+  │ new CardPayment()
+  ↓
+CardPayment 객체 생성
+  │
+  │ 참조값 반환
+  ↓
+PaymentProcessor
+  │
+  │ payment.pay(10000)
+  ↓
+CardPayment
+  │
+  │ pay() 실행
+  ↓
+카드 결제 : 10000
+```
+
+### 핵심
+
+부모 클래스에서 전체 작업을 처리하지만 실제 객체 생성은 하위 클래스에서 담당한다.
+
+---
+
+## 15. Factory Method와 추상 클래스
+
+```java
+public abstract class PaymentProcessor {
+
+    protected abstract Payment createPayment();
+
+    public void process(int amount) {
+
+        Payment payment = createPayment();
+
+        payment.pay(amount);
+    }
+}
+```
+
+추상 클래스를 사용하면 공통적인 업무 처리 로직과 객체 생성 규약을 함께 정의할 수 있다.
+
+| 메서드 | 역할 |
+|---|---|
+| createPayment() | 하위 클래스에서 구현할 객체 생성 기능 |
+| process() | 부모 클래스에서 제공하는 공통 처리 기능 |
+
+### 실행 구조
+
+```text
+부모 클래스
+ ├─ process() : 공통 구현
+ └─ createPayment() : 추상 메서드
+             ↑
+             │ Override
+             │
+하위 클래스
+ └─ createPayment() : 실제 객체 생성
+```
+
+Factory Method를 구현할 때 추상 클래스가 반드시 필요한 것은 아니다.
+
+일반 클래스에서 재정의 가능한 생성 메서드를 제공하는 방식으로도 구현할 수 있다.
+
+---
+
+## 16. Factory Method와 다형성
+
+```java
+PaymentProcessor processor =
+    new CardPaymentProcessor();
+```
+
+```java
+processor.process(10000);
+```
+
+Factory Method에서는 두 가지 다형성이 활용된다.
+
+### 첫 번째 다형성
+
+```java
+PaymentProcessor processor =
+    new CardPaymentProcessor();
+```
+
+부모 클래스 자료형으로 하위 클래스 객체를 참조한다.
+
+createPayment()를 호출하면 실제 하위 클래스에서 구현한 메서드가 실행된다.
+
+### 두 번째 다형성
+
+```java
+Payment payment = createPayment();
+```
+
+Payment 인터페이스 자료형으로 실제 결제 객체를 참조한다.
+
+pay()를 호출하면 실제 결제 객체에서 구현한 메서드가 실행된다.
+
+### 정리
+
+| 구분 | 참조 자료형 | 실제 객체 |
+|---|---|---|
+| Creator | PaymentProcessor | CardPaymentProcessor |
+| Product | Payment | CardPayment |
+
+Factory Method는 상속, 오버라이딩, 인터페이스, 다형성을 함께 활용하는 대표적인 디자인 패턴이다.
+
+---
+
+## 17. 새로운 객체 추가
+
+모바일 결제 기능을 추가한다고 가정한다.
+
+### MobilePayment.java
+
+```java
+public class MobilePayment implements Payment {
+
+    @Override
+    public void pay(int amount) {
+
+        System.out.println("모바일 결제 : " + amount);
+    }
+}
+```
+
+### MobilePaymentProcessor.java
+
+```java
+public class MobilePaymentProcessor
+        extends PaymentProcessor {
+
+    @Override
+    protected Payment createPayment() {
+
+        return new MobilePayment();
+    }
+}
+```
+
+### 사용 방법
+
+```java
+PaymentProcessor processor =
+    new MobilePaymentProcessor();
+
+processor.process(30000);
+```
+
+### 실행 결과
+
+```text
+모바일 결제 : 30000
+```
+
+### 기존 코드 변경 여부
+
+| 클래스 | 변경 여부 |
+|---|---|
+| Payment | 변경 없음 |
+| PaymentProcessor | 변경 없음 |
+| CardPayment | 변경 없음 |
+| CardPaymentProcessor | 변경 없음 |
+| CashPayment | 변경 없음 |
+| CashPaymentProcessor | 변경 없음 |
+| MobilePayment | 신규 추가 |
+| MobilePaymentProcessor | 신규 추가 |
+| Main 또는 객체 선택 코드 | 필요에 따라 변경 |
+
+새로운 구현 클래스와 Creator를 추가하여 기능을 확장할 수 있다.
+
+단, 새로운 Creator를 선택하거나 등록하는 외부 코드는 변경될 수 있다.
+
+---
+
+## 18. Factory Method와 OCP
+
+Open-Closed Principle (개방-폐쇄 원칙)
+
+=> 소프트웨어 구성 요소는 확장에는 열려 있고 변경에는 닫혀 있어야 한다는 객체지향 설계 원칙이다.
+
+### Simple Factory
+
+```text
+새로운 Product 추가
+        ↓
+기존 Factory 조건문 수정
+```
+
+### Factory Method
+
+```text
+새로운 Product 추가
+        ↓
+새로운 Concrete Creator 추가
+        ↓
+기존 Creator의 공통 로직 유지
+```
+
+Factory Method는 기존 공통 로직을 수정하지 않고 새로운 객체 생성 방식을 추가할 수 있도록 설계한다.
+
+따라서 적절하게 사용하면 OCP를 만족하는 구조를 만들기 쉽다.
+
+모든 코드의 변경이 사라진다는 의미는 아니다.
+
+---
+
+## 19. Simple Factory와 Factory Method의 차이
+
+| 구분 | Simple Factory | Factory Method |
+|---|---|---|
+| GoF 디자인 패턴 | 해당하지 않음 | 해당함 |
+| 객체 생성 위치 | 하나의 Factory | 각각의 하위 Creator |
+| 객체 생성 결정 | 조건문 등을 이용 | 하위 클래스의 구현 |
+| 주요 구현 방식 | 조건문, Map 등 | 상속과 오버라이딩 |
+| 추상 클래스 | 필수 아님 | 주로 사용 |
+| 새로운 객체 추가 | Factory 수정 또는 등록 | 새로운 Creator 추가 |
+| 클래스 개수 | 상대적으로 적음 | 상대적으로 많음 |
+| 구현 난이도 | 낮음 | 상대적으로 높음 |
+| 주요 목적 | 객체 생성 로직 분리 | 객체 생성 책임 위임 |
+
+### Simple Factory 구조
+
+```text
+PaymentFactory
+    │
+    ├─ CARD → CardPayment
+    ├─ CASH → CashPayment
+    └─ MOBILE → MobilePayment
+```
+
+### Factory Method 구조
+
+```text
+PaymentProcessor
+    │
+    ├─ CardPaymentProcessor
+    │       └─ CardPayment 생성
+    │
+    ├─ CashPaymentProcessor
+    │       └─ CashPayment 생성
+    │
+    └─ MobilePaymentProcessor
+            └─ MobilePayment 생성
+```
+
+### 핵심 차이
+
+Simple Factory는 하나의 Factory가 어떤 객체를 생성할지 결정한다.
+
+Factory Method는 하위 클래스가 어떤 객체를 생성할지 결정한다.
+
+---
+
+## 20. Map을 활용한 Factory
+
+실무에서는 조건문이 많아지는 것을 방지하기 위해 Map을 활용하여 객체 생성 기능을 관리할 수도 있다.
+
+### PaymentFactory.java
+
+```java
+import java.util.HashMap;
+import java.util.Map;
+import java.util.function.Supplier;
+
+public class PaymentFactory {
+
+    private static final Map<String, Supplier<Payment>>
+        PAYMENT_MAP = new HashMap<>();
+
+    static {
+
+        PAYMENT_MAP.put("CARD", CardPayment::new);
+        PAYMENT_MAP.put("CASH", CashPayment::new);
+        PAYMENT_MAP.put("MOBILE", MobilePayment::new);
+    }
+
+    public static Payment createPayment(String type) {
+
+        Supplier<Payment> supplier =
+            PAYMENT_MAP.get(type);
+
+        if (supplier == null) {
+
+            throw new IllegalArgumentException(
+                "지원하지 않는 결제 방식 : " + type
+            );
+        }
+
+        return supplier.get();
+    }
+}
+```
+
+### Map 내부 구조
+
+```text
+Key        Value
+--------------------------------------
+CARD   →   CardPayment 객체 생성 기능
+CASH   →   CashPayment 객체 생성 기능
+MOBILE →   MobilePayment 객체 생성 기능
+```
+
+### Supplier란?
+
+=> 매개변수를 받지 않고 값을 반환하는 함수형 인터페이스이다.
+
+java.util.function.Supplier에서 제공한다.
+
+### 메서드 참조
+
+```java
+CardPayment::new
+```
+
+위 코드는 다음 람다 표현식과 같은 목적으로 사용할 수 있다.
+
+```java
+() -> new CardPayment()
+```
+
+### 실행 과정
+
+```text
+createPayment("CARD")
+         ↓
+PAYMENT_MAP.get("CARD")
+         ↓
+CardPayment 생성 기능 반환
+         ↓
+supplier.get()
+         ↓
+new CardPayment()
+         ↓
+Payment 참조값 반환
+```
+
+### 조건문 방식과 Map 방식 비교
+
+| 구분 | 조건문 방식 | Map 방식 |
+|---|---|---|
+| 객체 선택 | if, switch | Key 검색 |
+| 객체 종류 증가 | 조건문 증가 | 등록 항목 증가 |
+| 구현 난이도 | 낮음 | 상대적으로 높음 |
+| 확장 방법 | 조건문 추가 | Map에 생성 기능 등록 |
+| 적합한 상황 | 객체 종류가 적은 경우 | 객체 종류가 많거나 등록 방식이 필요한 경우 |
+
+Map을 사용하더라도 위 예제에서는 새로운 객체를 추가할 때 등록 코드를 수정해야 한다.
+
+이 방식은 등록 기반 Factory 또는 Simple Factory에 가까우며, 상속을 사용하는 GoF Factory Method와는 구분해야 한다.
+
+---
+
+## 21. 객체 생성과 객체 선택의 차이
+
+Factory는 일반적으로 객체 생성 책임을 담당한다.
+
+하지만 실무에서는 이미 생성된 객체를 찾아서 반환하는 구조도 존재한다.
+
+### 호출할 때마다 객체를 생성하는 방식
+
+```java
+return new CardPayment();
+```
+
+호출할 때마다 새로운 객체가 생성된다.
+
+### 기존 객체를 반환하는 방식
+
+```java
+private static final Payment CARD_PAYMENT =
+    new CardPayment();
+```
+
+```java
+return CARD_PAYMENT;
+```
+
+이미 생성된 객체의 참조값을 반환한다.
+
+### 비교
+
+| 구분 | 새로운 객체 생성 | 기존 객체 반환 |
+|---|---|---|
+| 호출 시 객체 생성 | O | X |
+| 참조값 | 서로 다를 수 있음 | 동일한 참조값 |
+| 객체 상태 | 독립적으로 관리 가능 | 공유 상태 주의 |
+| 주요 목적 | 새로운 객체 제공 | 기존 객체 재사용 |
+
+Factory라는 이름만으로 매번 새로운 객체가 생성된다고 판단해서는 안 된다.
+
+객체를 생성하는지, 기존 객체를 반환하는지는 실제 구현을 확인해야 한다.
+
+---
+
+## 22. Factory와 Singleton의 차이
+
+| 구분 | Singleton | Factory |
+|---|---|---|
+| 패턴의 목적 | 인스턴스 개수 제한 | 객체 생성 책임 관리 |
+| 핵심 질문 | 객체를 몇 개 생성할 것인가? | 어떤 객체를 어떻게 제공할 것인가? |
+| 객체 개수 | 일반적으로 하나 | 구현에 따라 다름 |
+| 대표 메서드 | getInstance() | create(), createProduct() |
+| 주요 특징 | 동일한 객체 공유 | 객체 생성 로직 분리 |
+
+### Singleton
+
+```java
+Manager manager1 = Manager.getInstance();
+Manager manager2 = Manager.getInstance();
+```
+
+```text
+manager1 ───┐
+            ├──→ Manager 객체
+manager2 ───┘
+```
+
+### Factory
+
+```java
+Payment payment1 =
+    PaymentFactory.createPayment("CARD");
+
+Payment payment2 =
+    PaymentFactory.createPayment("CASH");
+```
+
+```text
+payment1 ──→ CardPayment 객체
+
+payment2 ──→ CashPayment 객체
+```
+
+Singleton과 Factory는 서로 다른 목적을 가진 패턴이며 함께 사용할 수도 있다.
+
+Factory 자체를 싱글톤으로 관리하거나 Factory에서 기존 싱글톤 객체를 반환하는 구조도 가능하다.
+
+---
+
+## 23. Factory Method와 Strategy Pattern의 차이
+
+두 패턴 모두 인터페이스와 다형성을 활용할 수 있기 때문에 비슷해 보일 수 있다.
+
+하지만 해결하려는 문제가 다르다.
+
+| 구분 | Factory Method | Strategy |
+|---|---|---|
+| 패턴 분류 | 생성 패턴 | 행동 패턴 |
+| 주요 목적 | 객체 생성 책임 위임 | 실행할 알고리즘 교체 |
+| 핵심 질문 | 어떤 객체를 생성할 것인가? | 어떤 방식으로 처리할 것인가? |
+| 주요 구조 | Creator와 Product | Context와 Strategy |
+| 대표 활용 | 처리 객체 생성 | 처리 방식 선택 및 실행 |
+
+### 함께 사용하는 구조
+
+```text
+요청 전달
+    ↓
+Factory
+    ↓
+적절한 처리 객체 생성 또는 제공
+    ↓
+Service
+    ↓
+선택된 처리 방식 실행
+```
+
+Factory가 적절한 Strategy 객체를 생성하거나 제공하고 Service에서 해당 객체의 기능을 실행할 수 있다.
+
+---
+
+## 24. 실무에서 팩토리 계열 패턴을 사용하는 경우
+
+| 사용 분야 | 생성 또는 제공하는 객체 |
+|---|---|
+| 메시지 처리 | 조회, 등록, 수정, 삭제 Handler |
+| 파일 처리 | Excel, CSV, XML Parser |
+| 데이터베이스 연동 | DB별 연결 및 처리 객체 |
+| 네트워크 통신 | TCP, UDP, HTTP 통신 객체 |
+| 결제 시스템 | 카드, 현금, 계좌이체 결제 객체 |
+| 알림 시스템 | SMS, Email, Push 알림 객체 |
+| MES 시스템 | 설비별, 공정별, 메시지별 처리 객체 |
+| UI 프로그램 | 화면 및 컴포넌트 객체 |
+| 로그 시스템 | 로그 처리 객체 |
+| 외부 시스템 연동 | 시스템별 연동 객체 |
+
+위 사례는 팩토리 계열 구조를 적용할 수 있는 상황이다.
+
+모든 사례가 반드시 GoF Factory Method를 사용하는 것은 아니다.
+
+객체 생성 조건과 공통 처리 흐름에 따라 Simple Factory, Factory Method, Abstract Factory 등을 선택할 수 있다.
+
+---
+
+## 25. 실무 활용 예시 : 메시지 처리
+
+서버에서 여러 종류의 요청을 전달받는다고 가정한다.
+
+### 요청 종류
+
+| 요청 | 처리 객체 |
+|---|---|
+| SELECT | SelectHandler |
+| INSERT | InsertHandler |
+| UPDATE | UpdateHandler |
+| DELETE | DeleteHandler |
+
+### MessageHandler.java
+
+```java
+public interface MessageHandler {
+
+    void handle(String message);
+}
+```
+
+### SelectHandler.java
+
+```java
+public class SelectHandler implements MessageHandler {
+
+    @Override
+    public void handle(String message) {
+
+        System.out.println("조회 요청 처리 : " + message);
+    }
+}
+```
+
+### UpdateHandler.java
+
+```java
+public class UpdateHandler implements MessageHandler {
+
+    @Override
+    public void handle(String message) {
+
+        System.out.println("수정 요청 처리 : " + message);
+    }
+}
+```
+
+### MessageHandlerFactory.java
+
+```java
+public class MessageHandlerFactory {
+
+    public static MessageHandler createHandler(
+            String action) {
+
+        switch (action) {
+
+            case "SELECT":
+                return new SelectHandler();
+
+            case "UPDATE":
+                return new UpdateHandler();
+
+            default:
+                throw new IllegalArgumentException(
+                    "지원하지 않는 요청 : " + action
+                );
+        }
+    }
+}
+```
+
+### MessageService.java
+
+```java
+public class MessageService {
+
+    public void process(String action, String message) {
+
+        MessageHandler handler =
+            MessageHandlerFactory.createHandler(action);
+
+        handler.handle(message);
+    }
+}
+```
+
+### 사용 방법
+
+```java
+MessageService service = new MessageService();
+
+service.process("SELECT", "조회 데이터");
+service.process("UPDATE", "수정 데이터");
+```
+
+### 실행 결과
+
+```text
+조회 요청 처리 : 조회 데이터
+수정 요청 처리 : 수정 데이터
+```
+
+### 전체 처리 구조
+
+```text
+Client
+  │
+  │ 요청 전송
+  ↓
+Server
+  │
+  │ 요청 수신 및 파싱
+  ↓
+MessageService
+  │
+  │ 처리 객체 생성 요청
+  ↓
+MessageHandlerFactory
+  │
+  ├─ SELECT → SelectHandler
+  └─ UPDATE → UpdateHandler
+  │
+  │ 생성된 Handler 반환
+  ↓
+MessageService
+  │
+  │ handler.handle()
+  ↓
+실제 요청 처리
+```
+
+### 클래스별 역할
+
+| 클래스 | 책임 |
+|---|---|
+| Server | 통신 및 요청 수신 |
+| MessageService | 요청 처리 흐름 관리 |
+| MessageHandlerFactory | 요청 종류에 따른 객체 생성 |
+| MessageHandler | 공통 처리 기능 정의 |
+| SelectHandler | 조회 요청 처리 |
+| UpdateHandler | 수정 요청 처리 |
+
+위 예제는 Simple Factory와 Handler 구조를 활용한 예시이다.
+
+실제 통신, 데이터베이스 처리 및 트랜잭션 코드는 생략하였다.
+
+---
+
+## 26. 실무 활용 예시 : MES 시스템
+
+MES에서는 설비 종류나 메시지 종류에 따라 처리 방식이 달라질 수 있다.
+
+### 설비별 처리 구조
+
+```text
+설비 메시지 수신
+        ↓
+메시지 파싱
+        ↓
+설비 종류 확인
+        ↓
+EquipmentHandlerFactory
+        │
+        ├─ EquipmentAHandler
+        ├─ EquipmentBHandler
+        └─ EquipmentCHandler
+        │
+        ↓
+설비별 메시지 처리
+        ↓
+업무 로직 및 데이터베이스 처리
+```
+
+### 메시지별 처리 구조
+
+```text
+설비 메시지 수신
+        ↓
+MessageHandlerFactory
+        │
+        ├─ JOB_PREP  → JobPrepHandler
+        ├─ JOB_START → JobStartHandler
+        ├─ JOB_END   → JobEndHandler
+        └─ ALARM     → AlarmHandler
+        │
+        ↓
+메시지별 업무 처리
+```
+
+### 인터페이스 예시
+
+```java
+public interface EquipmentHandler {
+
+    void handle(String message);
+}
+```
+
+### 클래스별 책임
+
+| 클래스 | 역할 |
+|---|---|
+| EquipmentHandlerFactory | 설비 종류에 따른 처리 객체 제공 |
+| EquipmentHandler | 공통 설비 처리 규약 |
+| EquipmentAHandler | A 설비의 처리 로직 |
+| EquipmentBHandler | B 설비의 처리 로직 |
+| EquipmentCHandler | C 설비의 처리 로직 |
+
+### 사용 목적
+
+- 설비별 통신 프로토콜 처리 분리
+- 설비별 메시지 파싱 방식 분리
+- 작업 시작 및 종료 처리 분리
+- 설비 상태 처리 분리
+- 오류 및 알람 처리 분리
+- 신규 설비 추가에 따른 기존 업무 로직 변경 최소화
+
+위 구조는 MES에서 적용할 수 있는 설계 예시이며 실제 시스템마다 구조와 메시지 이름은 다를 수 있다.
+
+---
+
+## 27. 실무 활용 예시 : 파일 처리
+
+파일 종류에 따라 서로 다른 파싱 로직이 필요할 수 있다.
+
+### 구조
+
+```text
+파일 입력
+    ↓
+파일 종류 확인
+    ↓
+FileParserFactory
+    │
+    ├─ CSVParser
+    ├─ ExcelParser
+    └─ XMLParser
+    │
+    ↓
+parse() 실행
+    ↓
+파싱 결과 반환
+```
+
+### 클래스별 역할
+
+| 클래스 | 역할 |
+|---|---|
+| FileParser | 공통 파일 처리 규약 |
+| CSVParser | CSV 파일 처리 |
+| ExcelParser | Excel 파일 처리 |
+| XMLParser | XML 파일 처리 |
+| FileParserFactory | 파일 종류에 따른 객체 생성 |
+
+파일을 사용하는 쪽에서는 각 파일의 구체적인 파싱 구현보다 공통된 FileParser 인터페이스를 기준으로 기능을 사용할 수 있다.
+
+---
+
+## 28. Java에서 제공하는 팩토리 계열 API
+
+Java의 표준 API에서도 객체 생성이나 객체 획득을 메서드에 맡기는 방식을 사용한다.
+
+| 메서드 | 역할 |
+|---|---|
+| DriverManager.getConnection() | 데이터베이스 연결 객체 반환 |
+| Connection.prepareStatement() | PreparedStatement 객체 생성 |
+| Calendar.getInstance() | Calendar 객체 반환 |
+| Executors.newFixedThreadPool() | 스레드 풀 객체 생성 |
+| DocumentBuilderFactory.newInstance() | XML 처리 Factory 객체 생성 |
+| DocumentBuilderFactory.newDocumentBuilder() | XML 처리 객체 생성 |
+| Logger.getLogger() | Logger 객체 획득 |
+| List.of() | 수정할 수 없는 List 객체 반환 |
+
+위 메서드가 모두 GoF Factory Method에 해당하는 것은 아니다.
+
+정적 팩토리 메서드, 객체 획득 메서드, Abstract Factory 등 다양한 객체 생성 방식이 포함되어 있다.
+
+---
+
+## 29. JDBC와 팩토리 개념
+
+```java
+Connection conn =
+    DriverManager.getConnection(url, user, password);
+```
+
+Java 개발자가 직접 구체적인 JDBC Connection 구현 클래스의 객체를 생성하지 않는다.
+
+DriverManager는 적절한 JDBC 드라이버를 통해 Connection 인터페이스를 구현한 객체를 반환한다.
+
+### 실행 구조
+
+```text
+Java 프로그램
+      │
+      │ getConnection()
+      ↓
+DriverManager
+      │
+      │ 적절한 JDBC Driver 사용
+      ↓
+Connection 구현 객체 반환
+      │
+      ↓
+Java 프로그램에서 Connection 사용
+```
+
+### PreparedStatement
+
+```java
+PreparedStatement pstmt =
+    conn.prepareStatement(sql);
+```
+
+Connection 객체에 SQL 처리 객체의 생성을 요청한다.
+
+```text
+Connection
+    │
+    │ prepareStatement(sql)
+    ↓
+PreparedStatement 구현 객체 생성
+    │
+    ↓
+참조값 반환
+```
+
+개발자는 구체적인 JDBC 구현 클래스보다 인터페이스를 기준으로 객체를 사용한다.
+
+이러한 API는 객체 생성 책임을 호출하는 코드에서 분리한다는 팩토리의 개념을 이해하는 데 도움이 된다.
+
+---
+
+## 30. Factory Method의 장점
+
+| 장점 | 설명 |
+|---|---|
+| 책임 분리 | 객체 생성과 사용의 책임 분리 |
+| 결합도 감소 | 공통 처리 코드의 구체 클래스 의존 감소 |
+| 확장성 | 새로운 Creator 및 Product 추가 가능 |
+| 유지보수성 | 객체 생성 로직 변경의 영향 감소 |
+| 다형성 | 공통 자료형으로 다양한 객체 사용 |
+| OCP 활용 | 기존 공통 처리 로직을 유지하면서 확장 |
+| 공통 로직 재사용 | Creator의 공통 기능을 하위 클래스에서 활용 |
+
+---
+
+## 31. Factory Method의 단점
+
+| 단점 | 설명 |
+|---|---|
+| 클래스 증가 | Product와 Creator 클래스가 추가될 수 있음 |
+| 구조 복잡성 | 상속 및 객체 생성 관계를 이해해야 함 |
+| 실행 흐름 추적 | 실제 생성되는 객체를 확인해야 함 |
+| 상속 의존성 | Creator의 상속 구조에 영향을 받음 |
+| 과도한 설계 | 단순한 객체 생성에도 적용하면 복잡해질 수 있음 |
+
+객체 하나를 단순하게 생성하는 상황이라면 new 키워드를 사용하는 것이 더 적절할 수 있다.
+
+---
+
+## 32. 상황별 패턴 선택 기준
+
+| 사용 상황 | 권장 방식 |
+|---|---|
+| 단순한 객체 생성 | new |
+| 객체 생성 로직이 여러 곳에서 반복됨 | Factory 고려 |
+| 조건에 따라 객체 종류가 달라짐 | Simple Factory |
+| 객체 생성 조건이 많음 | Map 기반 Factory 고려 |
+| 공통 처리 흐름에서 생성할 객체만 달라짐 | Factory Method |
+| 하위 클래스마다 객체 생성 방식이 다름 | Factory Method |
+| 관련된 여러 객체를 함께 생성 | Abstract Factory |
+| 하나의 인스턴스를 공유 | Singleton |
+| 복잡한 객체를 단계적으로 생성 | Builder |
+| 실행할 처리 방식이나 알고리즘을 교체 | Strategy |
+
+객체를 생성한다는 이유만으로 모든 곳에 Factory를 적용할 필요는 없다.
+
+객체 생성 로직을 분리해야 하는 명확한 이유가 있을 때 사용하는 것이 좋다.
+
+---
+
+## 33. Factory Method 관련 용어
+
+| 용어 | 설명 |
+|---|---|
+| Factory | 객체 생성 및 제공을 담당하는 구성 요소 |
+| Factory Method | 객체 생성 책임을 하위 클래스에 위임하는 패턴 |
+| Simple Factory | 조건에 따라 객체를 생성하는 방식 |
+| Product | 생성되는 객체의 공통 자료형 |
+| Concrete Product | 실제 생성되는 구현 객체 |
+| Creator | 객체 생성 메서드를 정의하는 클래스 |
+| Concrete Creator | 실제 객체 생성 메서드를 구현하는 클래스 |
+| Client | 생성 기능을 사용하는 코드 |
+| Abstraction | 구체적인 구현보다 공통 기능을 정의 |
+| Polymorphism | 동일한 자료형으로 서로 다른 객체 사용 |
+| Override | 부모 클래스의 메서드를 재정의 |
+| Coupling | 클래스 간의 의존성 정도 |
+| OCP | 확장에는 열려 있고 변경에는 닫혀 있어야 한다는 원칙 |
+| Supplier | 매개변수 없이 값을 반환하는 함수형 인터페이스 |
+| Static Factory Method | static 메서드를 통해 객체를 생성하거나 제공하는 방식 |
+
+---
+
+## 34. Factory Method 핵심 정리
+
+### Product
+
+```java
+interface Product {
+
+    void execute();
+}
+```
+
+### Concrete Product
+
+```java
+class ProductA implements Product {
+
+    @Override
+    public void execute() {
+
+        System.out.println("Product A 실행");
+    }
+}
+```
+
+### Creator
+
+```java
+abstract class Creator {
+
+    protected abstract Product createProduct();
+
+    public void process() {
+
+        Product product = createProduct();
+
+        product.execute();
+    }
+}
+```
+
+### Concrete Creator
+
+```java
+class CreatorA extends Creator {
+
+    @Override
+    protected Product createProduct() {
+
+        return new ProductA();
+    }
+}
+```
+
+### Client
+
+```java
+Creator creator = new CreatorA();
+
+creator.process();
+```
+
+### 실행 결과
+
+```text
+Product A 실행
+```
+
+### 핵심 실행 구조
+
+```text
+Client
+  ↓
+Creator의 공통 메서드 호출
+  ↓
+Factory Method 호출
+  ↓
+Concrete Creator에서 객체 생성
+  ↓
+Product 타입으로 참조값 반환
+  ↓
+Concrete Product의 실제 기능 실행
+```
+
+### 핵심 개념
+
+- Factory Method는 생성 패턴에 해당한다.
+- 객체 생성과 객체 사용의 책임을 분리한다.
+- 실제 객체 생성 책임을 하위 클래스에 위임한다.
+- 상속과 오버라이딩을 활용한다.
+- 인터페이스와 다형성을 활용할 수 있다.
+- 새로운 객체 생성 방식을 추가하여 기능을 확장할 수 있다.
+- Simple Factory와 GoF Factory Method는 서로 다른 방식이다.
+- static 메서드를 사용한다고 해서 Factory Method가 되는 것은 아니다.
+- Factory를 사용한다고 해서 객체가 하나만 생성되는 것은 아니다.
+- 단순한 객체 생성에는 new 키워드만으로 충분할 수 있다.
+
+팩토리 메서드 패턴의 핵심은 new 키워드를 없애는 것이 아니라,
+객체를 생성하는 책임을 적절한 위치에 분리하고
+구체적인 객체 생성 방식을 하위 클래스에서 결정하도록 설계하는 것이다.
